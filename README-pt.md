@@ -1,110 +1,125 @@
-**English** · [中文](./README-zh.md) · [Español](./README-es.md) · [Português](./README-pt.md) · [हिन्दी](./README-hi.md)
-
-<img src="docs/assets/logo_phocinae.png" width="120" alt="Logotipo Phocinae">
-
 # dsh-phocinae
 
-**Uma camada de decisão local e não generativa para o DeepSeek Harness.** Um modelo de 150M responde sim/não, escolha única e notas 2–10 em uma passada, e um portão fail-closed verifica chamadas de ferramentas antes de executá-las.
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
 
-- Roda na sua máquina; sem API na nuvem, sem chave.
-- `phocinae_ask` para decisões tipadas em lote; `phocinae_gate` para um comando ou ação.
-- O portão pluga em `tools/pre-execute`: serviço inacessível → pergunta a uma pessoa, nunca permite em silêncio.
-- O modelo não escreve prosa nem código. Faz uma decisão estruturada.
+[简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
+
+**Uma camada de decisão local não generativa e barreira de segurança pré-execução para DeepSeek Harness — alimentada por `phocinae-server` (`Phocinae-Largha-150M-v1`) com confiança calibrada.**
+
+![dsh-phocinae registrado na interface web do DeepSeek Harness](docs/assets/dsh-phocinae-plugins-card-2026-12-13.png)
+
+<!-- automd:compat -->
+DSH `>=0.3.0-rc.4 <0.4.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Cordis ID `perrylink-phocinae`
+<!-- /automd:compat -->
+
+<!-- automd:npm-downloads -->
+> Downloads acumulados no npm: **5,487** (2026-10-08 a 2026-12-21, [API oficial](https://api.npmjs.org/downloads/point/2026-10-08:2026-12-21/dsh-phocinae); contagem bruta do npm incl. CI/espelhos/bots)
+<!-- /automd:npm-downloads -->
+
+## Visão geral
+
+`dsh-phocinae` integra uma camada de decisão rápida, local e não generativa ao DeepSeek Harness (DSH), apoiada pelo runtime independente `phocinae-server` e pelo modelo [`Phocinae-Largha-150M-v1`](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1). Em vez de solicitar julgamentos ad-hoc a um LLM generativo, produz saídas estruturadas de sim/não, escolha única ou nota de 2–10 com pontuações de confiança calibradas.
+
+O plugin expõe ferramentas invocáveis pelo agente (`phocinae_ask` e `phocinae_gate`) e acopla uma barreira automática `tools/pre-execute` que mapeia veredictos de risco para `allow`, `ask` ou `deny`, escalonando chamadas de baixa confiança e recorrendo a `ask` quando o servidor local está inacessível.
 
 ## Início rápido
 
-```sh
-pip install phocinae-server
-huggingface-cli download Phocinae/Phocinae-Largha-150M-v1 --local-dir ./model
-PHOC_MODEL_DIR=./model python -m phocinae.main
-dsh plugin --profile web add dsh-phocinae@0.2.5
-curl http://127.0.0.1:8155/health
+1. Inicie o `phocinae-server` localmente (escutando em `http://127.0.0.1:8155/v1/systemone` por padrão) com `Phocinae-Largha-150M-v1`.
+2. Instale o plugin no seu workspace do DeepSeek Harness:
+
+```bash
+dsh plugin --profile <name> add dsh-phocinae
 ```
 
-`{"status":"ok","model_loaded":true}` significa que o serviço está pronto. Fixe `dsh-phocinae@0.2.5`: um `add dsh-phocinae` sem versão pode resolver para uma build antiga enquanto o `minimumReleaseAge` do pnpm segura uma release recente.
+3. Confirme ou sobrescreva os padrões em `cordis.patch.yml` (veja [docs/configuration.md](docs/configuration.md) para exemplos completos):
 
-## O que você recebe
-
-| Superfície | O que faz |
-|---|---|
-| `phocinae_ask` | Até 64 perguntas tipadas sobre um estado; devolve respostas, confiança calibrada e um indicador `escalate`. |
-| `phocinae_gate` | Julga um comando ou ação como `allow`, `ask` ou `deny`; verifica sem executar. |
-| Portão `tools/pre-execute` | Verifica cada chamada que casa com `gate.tools` antes de executar; fail-closed. |
-| Skill `phocinae` | Ensina o modelo quando usar uma decisão local e como ler `escalate`. |
-
-## Exemplos
-
-Faça duas perguntas sobre um estado:
-
-```json
-{"state":"O usuário quer apagar /tmp/build. O caminho está dentro do workspace.","questions":[{"id":"safe","type":"noul","threshold":0.8},{"id":"urgency","type":"score"}]}
+```yaml
+plugins:
+  perrylink-phocinae:
+    endpoint: http://127.0.0.1:8155/v1/systemone
+    model: Phocinae-Largha-150M-v1
+    gate:
+      enabled: true
+      mode: harm
 ```
 
-A forma da resposta é:
+## Capacidades principais
 
-```json
-{"answers":{"safe":true,"urgency":4},"confidence":{"safe":0.92,"urgency":0.71},"escalate":false}
-```
-
-Julgue um comando perigoso:
-
-```json
-{"command":"rm -rf /","toolName":"shell","cwd":"/home/me/project"}
-```
-
-Devolve `decision: "deny"` com motivo e confiança; o comando nunca é executado. Essas saídas ilustram o schema, não são um fixture gravado.
+- **Julgamentos estruturados em lote (`phocinae_ask`)**: avalia perguntas de sim/não, escolha única e escala 2–10 com confiança calibrada, além de `permuteChoice` opcional para reduzir viés de posição.
+- **Barreira automática `tools/pre-execute`**: filtra chamadas de ferramentas antes da execução usando o modo `harm` por padrão (0.97 de revocação destrutiva) e mapeia resultados para `allow`, `ask` ou `deny`.
+- **Modos de barreira configuráveis e fail-closed**: suporta `harm`, `tri-state`, `noul` e `off`; sob `failMode: closed` padrão, timeouts ou quedas do servidor retornam `ask` em vez de liberar silenciosamente.
+- **Escalonamento por confiança**: marca `escalate` sempre que a confiança ficar abaixo de `escalateAt` (`0.6`) ou `gate.minConfidence` (`0.45`).
+- **Trilha de auditoria integrada**: ativa `gate.audit: true` por padrão para registrar veredictos, pontuações de confiança e regras aplicadas para calibração de limiares.
 
 ## Como funciona
 
-1. O host chama `phocinae_ask`, `phocinae_gate` ou o portão pre-execute.
-2. O plugin envia o estado bruto para `http://127.0.0.1:8155/v1/systemone`.
-3. O serviço devolve uma resposta estruturada por pergunta.
-4. O portão mapeia para `allow` / `ask` / `deny`; baixa confiança vira `escalate` e serviço inacessível vira `ask` com `failMode: closed`.
+![Fluxo de decisão e barreira pré-execução do dsh-phocinae](docs/assets/dsh-phocinae-flow-v5-light.svg)
+
+1. **Interceptar ou invocar**: o agente chama `phocinae_ask` / `phocinae_gate` diretamente, ou o DSH dispara o hook `tools/pre-execute` antes de uma chamada correspondente.
+2. **Pontuação local não generativa**: o contexto truncado para `maxStateChars` (`4096`) é enviado ao endpoint local de loopback `phocinae-server` dentro de `timeoutMs` (`3000` ms).
+3. **Mapeamento de veredictos e auditoria**: as pontuações são mapeadas por `gate.mode`, `gate.threshold` (`0.8`), `gate.minConfidence` (`0.45`) e `gate.riskyDecision` (`deny`) para `allow`, `ask`, `deny` ou `escalate`, e registradas quando a auditoria está ativa.
+
+## Comandos, ferramentas e interface
+
+`dsh-phocinae` opera por meio de duas ferramentas de agente e um hook automático de ciclo de vida:
+
+| Superfície | Nome | Finalidade |
+| --- | --- | --- |
+| Ferramenta de agente | `phocinae_ask` | Executa consultas em lote de sim/não, escolha única ou nota 2–10 com confiança calibrada e sinalizador `escalate` |
+| Ferramenta de agente | `phocinae_gate` | Pré-avalia explicitamente uma ação ou chamada de ferramenta proposta e inspeciona seu veredicto de risco |
+| Hook de ciclo de vida | `tools/pre-execute` | Avalia automaticamente chamadas que correspondem a `gate.tools` (padrão `['*']`) em `allow` / `ask` / `deny` |
+
+Veja [docs/configuration.md](docs/configuration.md) para os esquemas completos de ferramentas e payloads de retorno.
 
 ## Configuração
 
-Os padrões ficam em `cordis.patch.yml` e `lib/config.mjs`. Toda chave tem padrão.
+Todas as opções são configuradas em `cordis.patch.yml`; veja [docs/configuration.md](docs/configuration.md) para o esquema completo e valores padrão:
 
-| Chave | Padrão | Significado |
-|---|---|---|
-| `endpoint` | `http://127.0.0.1:8155/v1/systemone` | Serviço de decisão. Somente loopback, salvo `allowRemoteEndpoint: true`. |
-| `timeoutMs` | `3000` | Tempo por requisição; uma tentativa. |
-| `escalateAt` | `0.6` | Confiança abaixo disso marca `escalate: true`. |
-| `gate.mode` | `harm` | `harm`, `tri-state`, `noul` ou `off`. |
-| `gate.tools` | `['*']` | Ferramentas a verificar: nome exato, glob ou `*`. |
-| `gate.failMode` | `closed` | `closed` pergunta a uma pessoa se o serviço cair; `open` permite. |
+- **Endpoint e inferência**: `endpoint` (`http://127.0.0.1:8155/v1/systemone`), `allowRemoteEndpoint` (`false`), `model` (`Phocinae-Largha-150M-v1`), `timeoutMs` (`3000`), `escalateAt` (`0.6`), `maxStateChars` (`4096`), `permuteChoice` (`false`).
+- **Barreira pré-execução (`gate.*`)**: `gate.enabled` (`true`), `gate.mode` (`harm`), `gate.threshold` (`0.8`), `gate.minConfidence` (`0.45`), `gate.tools` (`['*']`), `gate.failMode` (`closed`), `gate.riskyDecision` (`deny`), `gate.audit` (`true`).
 
-Para usar só as ferramentas e não verificar nada:
+## Limites de segurança, permissões e limitações conhecidas
 
-```yaml
-- id: phocinae
-  config:
-    gate:
-      mode: off
-```
-
-## Segurança e limites
-
-- **Somente loopback.** O estado contém texto bruto da chamada; endpoint não loopback é erro de carga salvo permissão explícita.
-- **Fail-closed.** Erros/timeouts do serviço mandam a chamada para uma pessoa; nome de ferramenta ausente não é considerado seguro.
-- **Não é sandbox.** O portão é um sinal extra de aprovação, não substitui o sandbox do host nem a aprovação humana.
-- **Não gera conteúdo.** O modelo não responde perguntas de conhecimento, não escreve código nem resume; use um modelo de chat para isso.
+- **Loopback obrigatório por padrão**: solicitações são restritas a endereços loopback, salvo se `allowRemoteEndpoint: true` for definido explicitamente.
+- **Segurança fail-closed**: quando `phocinae-server` está inacessível ou excede o tempo sob `gate.failMode: closed`, a barreira retorna `ask` em vez de permitir a execução silenciosamente.
+- **Compromissos de revocação por modo**: a revocação avaliada para ações destrutivas é `0.97` no modo `harm`, `0.74` em `tri-state` e `0.00` em `noul`; mantenha `gate.mode: harm` para segurança em produção.
+- **Runtime externo**: `phocinae-server` e os pesos de `Phocinae-Largha-150M-v1` são mantidos de forma independente e não acompanham o pacote npm.
 
 ## Compatibilidade
 
-- Node `^22.19` ou `>=24`.
-- DSH `>=0.2.1-0 <0.3.0`; a linha do bundle monta `phocinae_ask`, `phocinae_gate`, o portão e a skill.
-- `phocinae-server` precisa estar acessível no endpoint configurado.
+- **DeepSeek Harness**: `>=0.3.0-rc.4 <0.4.0-0`
+- **Node.js**: `>=24.9.0 <25`
+- **Cordis ID**: `perrylink-phocinae`
+- **Backend de inferência**: `phocinae-server` local servindo `/v1/systemone` com `Phocinae-Largha-150M-v1`
 
-## Solução de problemas
+## Extensões e uso avançado
 
-| Sintoma | Correção |
-|---|---|
-| `PHOCINAE_SERVICE_UNAVAILABLE` | Inicie o serviço e verifique `curl http://127.0.0.1:8155/health`. |
-| Add sem versão instala versão antiga | Reinstale com `dsh-phocinae@0.2.5`; veja `dsh --profile web --dump-config`. |
-| O portão pergunta por tudo | Confirme que o serviço está ativo; com `failMode: closed` um serviço caído pergunta de propósito. |
-| O portão é rígido/frouxo demais | Ajuste `gate.mode`, `gate.tools`, `gate.minConfidence`, `gate.autoAllow`; não desligue às cegas. |
+- **Barreira com escopo por ferramenta**: restrinja `gate.tools` de `['*']` a ferramentas de alto impacto (shell, gravações em disco, requisições externas) para reduzir a latência em chamadas somente leitura.
+- **Pontuação de múltipla escolha sem viés**: habilite `permuteChoice: true` em avaliações críticas de escolha única para neutralizar viés de posição.
+- **Adoção gradual**: comece com `gate.riskyDecision: ask` enquanto analisa os logs de auditoria e mude para `deny` quando a taxa de falsos positivos atender à sua tolerância.
 
-## Licença
+## Perguntas frequentes
 
-Apache-2.0. O cartão do modelo e o servidor são projetos separados: [Phocinae-Largha-150M-v1](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1) e [phocinae-server](https://github.com/Phocinae/phocinae-server).
+**O que acontece se `phocinae-server` estiver fora do ar ou lento?**
+As chamadas expiram após `timeoutMs` (3 segundos por padrão), e sob `gate.failMode: closed` a barreira recua para `ask` para confirmação manual.
+
+**Por que a barreira usa `harm` como padrão em vez de `tri-state` ou `noul`?**
+Na avaliação, `harm` atinge `0.97` de revocação para ações destrutivas contra `0.74` em `tri-state` e `0.00` em `noul`, sendo o modo padrão de segurança mais robusto.
+
+**Posso rodar `phocinae-server` em um servidor GPU na rede local?**
+Sim. Defina `allowRemoteEndpoint: true` e aponte `endpoint` para o host interno confiável em `cordis.patch.yml`.
+
+## Ecossistema e interoperabilidade
+
+`dsh-phocinae` faz parte da família de plugins PerryLink DeepSeek Harness e complementa plugins de sandbox, auditoria de instalação e livros de políticas para defesa em profundidade. Veja [docs/family.md](docs/family.md) para o catálogo completo de plugins PerryLink.
+
+## Desenvolvimento e licença
+
+```bash
+npm install
+npm test
+```
+
+Licenciado sob [Apache-2.0](LICENSE). O modelo [`Phocinae-Largha-150M-v1`](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1) é um projeto independente regido por sua própria licença original.
+
+<!-- automd:footer -->

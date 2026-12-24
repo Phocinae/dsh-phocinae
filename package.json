@@ -1,7 +1,7 @@
 {
   "name": "dsh-phocinae",
   "description": "Local non-generative decision layer for DeepSeek Harness: the phocinae_ask / phocinae_gate tools backed by a Phocinae-Largha-150M-v1 server, plus a fail-closed approval gate on tools/pre-execute with a calibrated-confidence escalation signal",
-  "version": "0.2.5",
+  "version": "0.2.19",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Phocinae/dsh-phocinae.git"
@@ -22,7 +22,8 @@
     "./lib/protocol.mjs": "./lib/protocol.mjs",
     "./lib/guard.mjs": "./lib/guard.mjs",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "index.mjs",
@@ -32,7 +33,7 @@
     "skills",
     "cordis.patch.yml",
     "README.md",
-    "README-zh.md",
+    "README-en.md",
     "README-es.md",
     "README-pt.md",
     "README-hi.md",
@@ -41,13 +42,21 @@
     "SECURITY.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
-    "docs/assets"
+    "docs/*.md",
+    "docs/assets",
+    "locale/*.json",
+    "icon.png"
   ],
   "dsh": {
     "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
-    }
+    },
+    "capabilities": [
+      "network:egress",
+      "tools:register"
+    ],
+    "labels": []
   },
   "keywords": [
     "deepseek-harness",
@@ -56,17 +65,17 @@
     "phocinae",
     "decision-model",
     "approval-gate",
-    "pre-tool-use",
     "escalation",
     "tool-routing",
-    "local-inference",
-    "cordis-plugin"
+    "local-inference"
   ],
   "engines": {
-    "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-0 <0.3.0"
+    "node": ">=24.9.0 <25",
+    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
   },
   "scripts": {
+    "check": "pnpm test",
+    "coverage": "node --test --experimental-test-coverage \"test/*.test.mjs\"",
     "test": "node --test \"test/*.test.mjs\"",
     "test:integration": "node test/integration/gate-over-http.mjs && node test/integration/boot-headless.mjs",
     "bench:gate": "node bench/gate-bench.mjs",
@@ -76,7 +85,7 @@
     "prepack": "npm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.5-alpha.1"
+    "@deepseek-ai/cordis": "^4.0.5-alpha.1 || ~4.2.0-alpha.3"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -84,11 +93,12 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.5-alpha.1"
+    "@deepseek-ai/cordis": "4.2.1"
   },
   "license": "Apache-2.0",
   "funding": {
     "type": "individual",
     "url": "https://github.com/sponsors/PerryLink"
-  }
+  },
+  "icon": "icon.png"
 }

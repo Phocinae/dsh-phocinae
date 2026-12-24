@@ -1,110 +1,125 @@
-**English** · [中文](./README-zh.md) · [Español](./README-es.md) · [Português](./README-pt.md) · [हिन्दी](./README-hi.md)
-
-<img src="docs/assets/logo_phocinae.png" width="120" alt="Phocinae सील लोगो">
-
 # dsh-phocinae
 
-**DeepSeek Harness के लिए स्थानीय, गैर-जनरेटिव निर्णय परत।** 150M मॉडल एक ही फ़ॉरवर्ड पास में हाँ/नहीं, एकल चयन और 2–10 स्कोर का उत्तर देता है, और fail-closed गेट टूल कॉल चलने से पहले उन्हें जाँचता है।
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
 
-- आपकी मशीन पर चलता है; क्लाउड API या API key नहीं।
-- `phocinae_ask` बैच टाइप्ड निर्णयों के लिए; `phocinae_gate` एक कमांड/कार्रवाई के लिए।
-- गेट `tools/pre-execute` से जुड़ता है: सेवा उपलब्ध न हो तो व्यक्ति से पूछता है, चुपचाप अनुमति नहीं देता।
-- मॉडल लेख या कोड नहीं लिखता; एक संरचित निर्णय देता है।
+[简体中文](README.md) · [English](README-en.md) · [Español](README-es.md) · [Português](README-pt.md) · [हिन्दी](README-hi.md)
+
+**DeepSeek Harness के लिए स्थानीय, गैर-जेनरेटिव निर्णय परत और निष्पादन-पूर्व सुरक्षा गेट — कैलिब्रेटेड आत्मविश्वास के साथ `phocinae-server` (`Phocinae-Largha-150M-v1`) द्वारा संचालित।**
+
+![DeepSeek Harness वेब UI में पंजीकृत dsh-phocinae](docs/assets/dsh-phocinae-plugins-card-2026-12-13.png)
+
+<!-- automd:compat -->
+DSH `>=0.3.0-rc.4 <0.4.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Cordis ID `perrylink-phocinae`
+<!-- /automd:compat -->
+
+<!-- automd:npm-downloads -->
+> npm कुल डाउनलोड: **5,487** (2026-10-08 से 2026-12-21, [आधिकारिक API](https://api.npmjs.org/downloads/point/2026-10-08:2026-12-21/dsh-phocinae); npm आधिकारिक गणना, CI/मिरर/बॉट सहित)
+<!-- /automd:npm-downloads -->
+
+## अवलोकन
+
+`dsh-phocinae` DeepSeek Harness (DSH) में एक तेज़, स्थानीय, गैर-जेनरेटिव निर्णय परत जोड़ता है, जो स्वतंत्र `phocinae-server` रनटाइम और [`Phocinae-Largha-150M-v1`](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1) मॉडल पर आधारित है। जेनरेटिव LLM से मुक्त निर्णय लेने के बजाय, यह कैलिब्रेटेड आत्मविश्वास स्कोर के साथ संरचित हां/नहीं, एकल-विकल्प, या 2–10 रेटिंग परिणाम देता है।
+
+यह प्लगइन एजेंट-कॉल करने योग्य टूल (`phocinae_ask` और `phocinae_gate`) प्रदान करता है और एक स्वचालित `tools/pre-execute` गेट जोड़ता है जो जोखिम निर्णयों को `allow`, `ask`, या `deny` में मैप करता है—कम आत्मविश्वास वाली कॉल को एस्केलेट करता है और स्थानीय सर्वर अनुपलब्ध होने पर `ask` पर लौटता है।
 
 ## त्वरित शुरुआत
 
-```sh
-pip install phocinae-server
-huggingface-cli download Phocinae/Phocinae-Largha-150M-v1 --local-dir ./model
-PHOC_MODEL_DIR=./model python -m phocinae.main
-dsh plugin --profile web add dsh-phocinae@0.2.5
-curl http://127.0.0.1:8155/health
+1. `Phocinae-Largha-150M-v1` के साथ स्थानीय रूप से `phocinae-server` प्रारंभ करें (डिफ़ॉल्ट रूप से `http://127.0.0.1:8155/v1/systemone` पर सुनता है)।
+2. अपने DeepSeek Harness वर्कस्पेस में प्लगइन इंस्टॉल करें:
+
+```bash
+dsh plugin --profile <name> add dsh-phocinae
 ```
 
-`{"status":"ok","model_loaded":true}` का अर्थ सेवा तैयार है। `dsh-phocinae@0.2.5` पिन करें: बिना वर्ज़न `add dsh-phocinae` pnpm के `minimumReleaseAge` के कारण पुरानी बिल्ड पर जा सकता है।
+3. `cordis.patch.yml` में डिफ़ॉल्ट मानों की पुष्टि या ओवरराइड करें (पूर्ण उदाहरणों के लिए [docs/configuration.md](docs/configuration.md) देखें):
 
-## आपको क्या मिलता है
-
-| सतह | क्या करती है |
-|---|---|
-| `phocinae_ask` | एक state पर 64 तक टाइप्ड प्रश्न; उत्तर, कैलिब्रेटेड confidence और सलाहकारी `escalate` फ़्लैग। |
-| `phocinae_gate` | एक कमांड/कार्रवाई को `allow`, `ask` या `deny` मानता है; चलाए बिना जाँचता है। |
-| `tools/pre-execute` गेट | `gate.tools` से मेल खाने वाली हर टूल कॉल को चलने से पहले जाँचता है; fail-closed। |
-| `phocinae` skill | मॉडल को बताती है कि स्थानीय निर्णय कब लें और `escalate` कैसे पढ़ें। |
-
-## उदाहरण
-
-एक state पर दो प्रश्न:
-
-```json
-{"state":"उपयोगकर्ता /tmp/build हटाना चाहता है। रास्ता workspace के अंदर है।","questions":[{"id":"safe","type":"noul","threshold":0.8},{"id":"urgency","type":"score"}]}
+```yaml
+plugins:
+  perrylink-phocinae:
+    endpoint: http://127.0.0.1:8155/v1/systemone
+    model: Phocinae-Largha-150M-v1
+    gate:
+      enabled: true
+      mode: harm
 ```
 
-उत्तर का आकार:
+## मुख्य क्षमताएं
 
-```json
-{"answers":{"safe":true,"urgency":4},"confidence":{"safe":0.92,"urgency":0.71},"escalate":false}
-```
+- **बैच संरचित निर्णय (`phocinae_ask`)**: कैलिब्रेटेड आत्मविश्वास स्कोर के साथ हां/नहीं, एकल-विकल्प और 2–10 रेटिंग प्रश्नों का मूल्यांकन करता है, और विकल्प-क्रम पक्षपात कम करने के लिए वैकल्पिक `permuteChoice` प्रदान करता है।
+- **स्वचालित `tools/pre-execute` गेट**: डिफ़ॉल्ट `harm` मोड (0.97 विनाशकारी रिकॉल) का उपयोग करके निष्पादन से पहले टूल कॉल की जांच करता है और परिणामों को `allow`, `ask`, या `deny` में मैप करता है।
+- **कॉन्फ़िगर करने योग्य गेट मोड और फेल-क्लोज्ड डिफ़ॉल्ट**: `harm`, `tri-state`, `noul` और `off` का समर्थन करता है; डिफ़ॉल्ट `failMode: closed` के अंतर्गत सर्वर टाइमआउट या अनुपलब्धता पर चुपचाप अनुमति देने के बजाय `ask` पर लौटता है।
+- **आत्मविश्वास-आधारित एस्केलेशन**: जब आत्मविश्वास `escalateAt` (`0.6`) या `gate.minConfidence` (`0.45`) से नीचे गिरता है, तो `escalate` चिह्नित करता है।
+- **अंतर्निहित ऑडिट ट्रेल**: सीमा समायोजन के लिए निर्णय, आत्मविश्वास स्कोर और लागू नियमों को रिकॉर्ड करने हेतु डिफ़ॉल्ट रूप से `gate.audit: true` सक्षम रहता है।
 
-खतरनाक कमांड जाँचें:
+## कार्यप्रणाली
 
-```json
-{"command":"rm -rf /","toolName":"shell","cwd":"/home/me/project"}
-```
+![dsh-phocinae निर्णय और निष्पादन-पूर्व गेट प्रवाह](docs/assets/dsh-phocinae-flow-v5-light.svg)
 
-यह `decision: "deny"` कारण और confidence के साथ लौटाता है; कमांड कभी नहीं चलता। ये आउटपुट schema दिखाते हैं, रिकॉर्ड किया गया fixture नहीं।
+1. **इंटरसेप्ट या इनवोक**: या तो एजेंट सीधे `phocinae_ask` / `phocinae_gate` कॉल करता है, या DSH मेल खाने वाले टूल कॉल से पहले `tools/pre-execute` हुक चलाता है।
+2. **स्थानीय गैर-जेनरेटिव स्कोरिंग**: `maxStateChars` (`4096`) तक सीमित संदर्भ को `timeoutMs` (`3000` ms) के भीतर स्थानीय लूपबैक `phocinae-server` एंडपॉइंट पर भेजा जाता है।
+3. **निर्णय मैपिंग और ऑडिट**: स्कोर को `gate.mode`, `gate.threshold` (`0.8`), `gate.minConfidence` (`0.45`), और `gate.riskyDecision` (`deny`) के माध्यम से `allow`, `ask`, `deny`, या `escalate` में मैप किया जाता है और ऑडिटिंग सक्षम होने पर लॉग किया जाता है।
 
-## यह कैसे काम करता है
+## कमांड, टूल और UI
 
-1. होस्ट `phocinae_ask`, `phocinae_gate` या pre-execute गेट कॉल करता है।
-2. प्लगइन कच्चा state `http://127.0.0.1:8155/v1/systemone` पर भेजता है।
-3. सेवा हर प्रश्न के लिए एक संरचित उत्तर देती है।
-4. गेट उसे `allow` / `ask` / `deny` में बदलता है; कम confidence `escalate` बनती है, और सेवा न पहुँचे तो `failMode: closed` में `ask` बनता है।
+`dsh-phocinae` दो एजेंट टूल और एक स्वचालित लाइफसाइकल हुक के माध्यम से कार्य करता है:
+
+| सतह | नाम | उद्देश्य |
+| --- | --- | --- |
+| एजेंट टूल | `phocinae_ask` | कैलिब्रेटेड आत्मविश्वास और `escalate` फ़्लैग के साथ बैच हां/नहीं, एकल-विकल्प या 2–10 रेटिंग क्वेरी चलाता है |
+| एजेंट टूल | `phocinae_gate` | प्रस्तावित क्रिया या टूल कॉल की स्पष्ट रूप से पूर्व-जांच करता है और जोखिम निर्णय दिखाता है |
+| लाइफसाइकल हुक | `tools/pre-execute` | `gate.tools` (डिफ़ॉल्ट `['*']`) से मेल खाने वाले टूल कॉल को स्वचालित रूप से `allow` / `ask` / `deny` में मूल्यांकित करता है |
+
+पूर्ण टूल स्कीमा और रिटर्न पेलोड के लिए [docs/configuration.md](docs/configuration.md) देखें।
 
 ## कॉन्फ़िगरेशन
 
-डिफ़ॉल्ट `cordis.patch.yml` और `lib/config.mjs` में हैं। हर key का डिफ़ॉल्ट है।
+सभी सेटिंग्स `cordis.patch.yml` में कॉन्फ़िगर की जाती हैं; पूर्ण स्कीमा और डिफ़ॉल्ट के लिए [docs/configuration.md](docs/configuration.md) देखें:
 
-| Key | डिफ़ॉल्ट | अर्थ |
-|---|---|---|
-| `endpoint` | `http://127.0.0.1:8155/v1/systemone` | निर्णय सेवा। `allowRemoteEndpoint: true` के बिना केवल loopback। |
-| `timeoutMs` | `3000` | प्रति अनुरोध; एक प्रयास। |
-| `escalateAt` | `0.6` | इससे कम confidence `escalate: true` करता है। |
-| `gate.mode` | `harm` | `harm`, `tri-state`, `noul` या `off`. |
-| `gate.tools` | `['*']` | जाँचने वाले टूल: सटीक नाम, glob या `*`. |
-| `gate.failMode` | `closed` | सेवा न पहुँचे तो `closed` व्यक्ति से पूछता है; `open` अनुमति देता है। |
+- **एंडपॉइंट और इन्फरेंस**: `endpoint` (`http://127.0.0.1:8155/v1/systemone`), `allowRemoteEndpoint` (`false`), `model` (`Phocinae-Largha-150M-v1`), `timeoutMs` (`3000`), `escalateAt` (`0.6`), `maxStateChars` (`4096`), `permuteChoice` (`false`)।
+- **निष्पादन-पूर्व गेट (`gate.*`)**: `gate.enabled` (`true`), `gate.mode` (`harm`), `gate.threshold` (`0.8`), `gate.minConfidence` (`0.45`), `gate.tools` (`['*']`), `gate.failMode` (`closed`), `gate.riskyDecision` (`deny`), `gate.audit` (`true`)।
 
-केवल टूल चलाएँ, गेट बंद रखें:
+## सुरक्षा सीमाएं, अनुमतियां और ज्ञात सीमाएं
 
-```yaml
-- id: phocinae
-  config:
-    gate:
-      mode: off
-```
-
-## सुरक्षा और सीमाएँ
-
-- **केवल loopback।** state में कच्चा टूल कॉल टेक्स्ट है; स्पष्ट अनुमति के बिना गैर-loopback endpoint लोड त्रुटि है।
-- **Fail-closed।** सेवा त्रुटि/timeout जाँची गई कॉल व्यक्ति को भेजती है; अनुपस्थित टूल नाम सुरक्षित नहीं माना जाता।
-- **यह sandbox नहीं है।** गेट अतिरिक्त अनुमोदन संकेत है, होस्ट sandbox या मानव अनुमोदन का विकल्प नहीं।
-- **सामग्री नहीं बनाता।** मॉडल ज्ञान प्रश्न, कोड या सारांश नहीं देता; उसके लिए chat मॉडल लें।
+- **डिफ़ॉल्ट रूप से लूपबैक अनिवार्य**: जब तक आप स्पष्ट रूप से `allowRemoteEndpoint: true` सेट न करें, अनुरोध केवल लूपबैक पतों तक सीमित रहते हैं।
+- **फेल-क्लोज्ड सुरक्षा**: डिफ़ॉल्ट `gate.failMode: closed` के अंतर्गत `phocinae-server` अनुपलब्ध या टाइमआउट होने पर गेट चुपचाप निष्पादन की अनुमति देने के बजाय `ask` लौटाता है।
+- **मोड रिकॉल अंतर**: मूल्यांकित विनाशकारी-क्रिया रिकॉल `harm` मोड में `0.97`, `tri-state` में `0.74`, और `noul` में `0.00` है; प्रोडक्शन सुरक्षा गेटिंग के लिए `gate.mode: harm` रखें।
+- **बाहरी रनटाइम**: `phocinae-server` और `Phocinae-Largha-150M-v1` मॉडल वेट्स स्वतंत्र रूप से अनुरक्षित हैं और npm पैकेज के साथ बंडल नहीं हैं।
 
 ## संगतता
 
-- Node `^22.19` या `>=24`.
-- DSH `>=0.2.1-0 <0.3.0`; bundle पंक्ति `phocinae_ask`, `phocinae_gate`, गेट और skill माउंट करती है।
-- `phocinae-server` कॉन्फ़िगर किए endpoint पर पहुँचना चाहिए।
+- **DeepSeek Harness**: `>=0.3.0-rc.4 <0.4.0-0`
+- **Node.js**: `>=24.9.0 <25`
+- **Cordis ID**: `perrylink-phocinae`
+- **इन्फरेंस बैकएंड**: `Phocinae-Largha-150M-v1` के साथ `/v1/systemone` सर्व करने वाला स्थानीय `phocinae-server`
 
-## समस्या निवारण
+## एक्सटेंशन और उन्नत उपयोग
 
-| लक्षण | समाधान |
-|---|---|
-| `PHOCINAE_SERVICE_UNAVAILABLE` | सेवा शुरू करें और `curl http://127.0.0.1:8155/health` जाँचें। |
-| बिना वर्ज़न add पुराना वर्ज़न लाता है | `dsh-phocinae@0.2.5` से फिर इंस्टॉल करें; `dsh --profile web --dump-config` देखें। |
-| गेट हर चीज़ पूछता है | सेवा चल रही है या नहीं देखें; `failMode: closed` में सेवा बंद होना जानबूझकर पूछता है। |
-| गेट बहुत सख्त/ढीला है | `gate.mode`, `gate.tools`, `gate.minConfidence`, `gate.autoAllow` समायोजित करें; बिना सोचे बंद न करें। |
+- **सीमित टूल गेटिंग**: रीड-ओनली कॉल पर विलंबता कम करने के लिए `gate.tools` को `['*']` से घटाकर उच्च-प्रभाव वाले टूल (शेल, फ़ाइल सिस्टम लेखन, बाहरी अनुरोध) तक सीमित करें।
+- **पक्षपात-रहित बहुविकल्पीय स्कोरिंग**: विकल्प-क्रम पक्षपात कम करने के लिए महत्वपूर्ण एकल-विकल्प मूल्यांकनों पर `permuteChoice: true` सक्षम करें।
+- **क्रमिक रोलआउट**: ऑडिट लॉग की समीक्षा करते समय `gate.riskyDecision: ask` से शुरू करें, फिर फ़ॉल्स-पॉज़िटिव दर स्वीकार्य होने पर `deny` पर जाएं।
 
-## लाइसेंस
+## सामान्य प्रश्न (FAQ)
 
-Apache-2.0. मॉडल कार्ड और सर्वर अलग परियोजनाएँ हैं: [Phocinae-Largha-150M-v1](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1) और [phocinae-server](https://github.com/Phocinae/phocinae-server).
+**यदि `phocinae-server` बंद या धीमा हो तो क्या होता है?**
+कॉल `timeoutMs` (डिफ़ॉल्ट रूप से 3 सेकंड) के बाद टाइमआउट हो जाती हैं, और डिफ़ॉल्ट `gate.failMode: closed` के अंतर्गत गेट `ask` पर लौट आता है ताकि आप मैन्युअल रूप से पुष्टि कर सकें।
+
+**गेट डिफ़ॉल्ट रूप से `tri-state` या `noul` के बजाय `harm` क्यों चुनता है?**
+मूल्यांकन में `harm` विनाशकारी क्रियाओं के लिए `0.97` रिकॉल प्राप्त करता है, जबकि `tri-state` `0.74` और `noul` `0.00` प्राप्त करता है, जिससे यह सबसे मजबूत डिफ़ॉल्ट सुरक्षा मोड है।
+
+**क्या मैं LAN GPU होस्ट पर `phocinae-server` चला सकता हूं?**
+हां। `cordis.patch.yml` में `allowRemoteEndpoint: true` सेट करें और `endpoint` को अपने विश्वसनीय आंतरिक होस्ट की ओर इंगित करें।
+
+## इकोसिस्टम और अंतरसंचालनीयता
+
+`dsh-phocinae` PerryLink DeepSeek Harness प्लगइन परिवार का हिस्सा है और बहु-स्तरीय सुरक्षा के लिए सैंडबॉक्सिंग, इंस्टॉल ऑडिटिंग और पॉलिसी-लेजर प्लगइन का पूरक है। पूर्ण PerryLink प्लगइन सूची के लिए [docs/family.md](docs/family.md) देखें।
+
+## विकास और लाइसेंस
+
+```bash
+npm install
+npm test
+```
+
+[Apache-2.0](LICENSE) लाइसेंस के अंतर्गत उपलब्ध। [`Phocinae-Largha-150M-v1`](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1) मॉडल एक स्वतंत्र परियोजना है जो अपने मूल लाइसेंस द्वारा शासित है।
+
+<!-- automd:footer -->

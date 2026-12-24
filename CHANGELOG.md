@@ -1,58 +1,95 @@
 # Changelog
 
-## [0.2.5] — 2026-10-11
+## [Unreleased]
+
+## [0.2.19] - 2026-12-23
+
+- Maintenance release: sync the latest repository state, metadata and documentation.
+
+## [0.2.18] - 2026-12-21
+
+- Maintenance release: sync the latest repository state, metadata and documentation.
+
+## [0.2.17] - 2026-12-20
+
+- Add v2 modules, tests and main-entry wiring.
+
+## [0.2.16] - 2026-12-18
+
+- Compatibility: verify against DeepSeek Harness 0.3.0-rc.4 and refresh the README verification stamps; devDependencies/toolchain pins are aligned to 0.3.0-rc.4 (engines.dsh/peers only append >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
+
+## [0.2.15] - 2026-12-15
 
 ### Fixed
 
-- **The auto-allow list admitted command launchers.** `find`, `env`, `fd` and `rg`
-  were prefix-matched, so `find / -delete`, `env sh -c "rm -rf /"`, `fd -x …` and
-  `rg --pre …` passed with no model in the loop — as did `make destroy-everything`,
-  because a `make` target is a command name chosen by the caller. All four verbs
-  are gone from the shipped list and `AUTO_ALLOW_EXACT` matches `make` and its
-  conventional targets as **whole** commands, so a caller-supplied target reaches
-  the gate.
-- **A tool call with no usable `exec.name` was allowed** (`tool-not-gated`), the
-  opposite of the documented contract: renaming that field turned every call,
-  `rm -rf /` included, into an ungated one. Such a payload now fails closed with
-  `tool-name-missing` and `escalate: true`.
-- A host that invoked the `tools/pre-execute` listener without a `next` callback
-  got a `TypeError` thrown out of the waterfall, aborting the run. The listener now
-  returns `ask` (`delegate-callback-missing`) when an allow cannot be delivered.
-- The operator pattern missed the cmd.exe metacharacters `%` and `^`, so
-  `git status %TEMP%` was auto-allowed whenever `gate.tools` covered a
-  cmd.exe-backed tool.
+- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies and docs aligned to the 0.3 line.
+
+## [0.2.14] - 2026-12-15
+
+### Fixed
+
+- Release 0.2.14: five-language README pin notes now state that the local 0.2.14 build is waiting on npm while the registry latest remains 0.2.7; published as GitHub Release only.
+- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies and docs aligned to the 0.3 line.
+
+## [0.2.13] - 2026-12-13
 
 ### Changed
 
-- `test/contract.test.mjs` resolves the host's `@deepseek-ai/dsh-tools` from the
-  environment (Node resolution, then the npm global root) instead of a checked-in
-  absolute path from the maintainer's machine.
-- The reproduction section of `bench/REPORT-0.2.1-measurements.md` uses placeholder
-  paths instead of the author's local layout.
+- Images: add a **real DSH Web UI screenshot** of the installed plugin — the Plugins → Installed detail page captured from an isolated `DSH_HOME` (`dsh plugin --profile web add`, then `dsh web`), showing the name, version and the `1 total · 1 running` component status; the plugin row mounts and reports Running without the local model service (the model-backed tools were not exercised, and no tool output is faked). All five READMEs link `docs/assets/dsh-phocinae-plugins-card-2026-12-13.png`; the existing demo image keeps its illustrative-mockup label. `capture.json` and `screenshots.json` are added and record the real capture (command, selectors, assertions, SHA-256, blocked surfaces). No code/API change.
 
-## [0.2.4] — 2026-10-09
+## [0.2.12] - 2026-12-13
 
 ### Changed
 
-- The five READMEs carry **version anchors**: v1.0 / v1.0 corrected / v1.1, so
-  the generation of the published figures to cite is explicit, and the
-  pre-correction reading (0.7948 / −82% / 18%) is marked deprecated upstream —
-  do not cite. The v1.1 numbers themselves are unchanged from 0.2.3.
-- `bench/compare-upstream.mjs` gained a `rowsV11` group (the v1.1 figures against
-  what this repository already records, with the GPU-latency and flip400 claims
-  left UNTESTED); `fetchedAt` is now documented as a hard-coded snapshot, and
-  `bench/results/upstream-comparison.json` carries a timeliness field. The 0.2.1
-  report keeps its historical numbers and is dated as a snapshot. Documentation
-  only — no code changes.
+- Docs structure: added the canonical PerryLink family table where missing, made relative image URLs absolute (raw.githubusercontent.com), and added a compatibility section where absent. No code/API change.
 
-## [0.2.3] — 2026-10-09
+## [0.2.11] - 2026-12-13
 
 ### Changed
 
-- Published numbers refreshed to the model's v1.1 figures: typed-decisions en
-  0.906 / zh 0.848, and the E1 gate at τ=0.6 measured at −55.0% LLM calls (79.6%
-  at τ=0.5) with a 0.9936 kept-subset accuracy. Documentation only — no code
-  changes.
+- Image assets are now labelled as **Illustrative mockup** (frames rendered from real command output, not screenshots): README captions/alt text were corrected, and `capture.json`/`screenshots.json` record the illustrative flag. No code/API change.
+
+## [0.2.10] - 2026-12-13
+
+### Changed
+
+- README language filenames switched from `README.<lang>.md` to `README-<lang>.md` so the npm package page selects `README.md` (npm takes the alphabetically last `README*` file). Five-language switch links, `package.json#files`, and packaging checks were updated accordingly. No code/API change.
+
+## [0.2.9] - 2026-12-12
+
+- Compatibility: verify against DeepSeek Harness 0.3.0-rc.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-rc.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
+
+## [0.2.8] - 2026-12-12
+
+- Compatibility: verify against DeepSeek Harness 0.3.0-alpha.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-alpha.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
+
+- Compatibility: declare DeepSeek Harness 0.2.3-alpha.4 support (>=0.2.3-0 <0.3.0-0 in engines.dsh and every @deepseek-ai/dsh-* peer range) and refresh README verification stamps.
+
+## [0.2.7] - 2026-11-22
+
+
+## [0.2.6] - 2026-11-22
+
+- Compatibility: declare DeepSeek Harness 0.2.3-alpha.1 support (>=0.2.3-0 <0.3.0-0 in engines.dsh and every @deepseek-ai/dsh-* peer range) and refresh README verification stamps.
+
+## [audit refresh] — 2026-10-09
+
+### Changed
+
+- **The published claims moved to the v1.1 figures; this repository's audit numbers did not
+  move.** The five READMEs now state the model's v1.1 numbers — typed-decisions en 0.906 /
+  zh 0.848 (was 0.797 / 0.789; zh is machine-translated cases), the E1 gate at τ=0.6 at
+  45.0% escalated / −55.0% LLM calls with 79.6% at τ≈0.50 and kept-subset 0.9936 (was
+  18% / 82% / 54.4% / 0.886), and the combined-accuracy claim 0.8737 (was 0.7948) — plus the
+  version anchors (v1.0 / v1.0 corrected / v1.1; the pre-correction 0.7948 / −82% / 18%
+  reading is deprecated upstream — do not cite). `SECURITY.md`: 144M → 144.3M.
+- **The audit records are retained and dated, not rewritten.** This repository's own
+  2026-10-08 measurements (the measured columns 0.7825 / 0.7820, the τ sweep, the 0.2.1
+  report) predate the v1.1 weights and are kept unchanged for audit trace; v1.1 was not
+  re-measured here. `bench/compare-upstream.mjs` gained a `rowsV11` group recording the
+  v1.1 figures as documented by the release (UNTESTED in this repository where nothing was
+  measured); `bench/results/upstream-comparison.json` carries a timeliness field; the 0.2.1
+  report is dated as a historical snapshot. Documentation only — no code changes.
 
 ## [0.2.2] — 2026-10-08
 
@@ -151,9 +188,10 @@ so a regression is a failing test rather than a silent behaviour change.
 
 ### Documentation
 
-- The README states the measured numbers next to the published ones: the model's
-  "79.6% fewer LLM calls" saving belongs to τ≈0.50, while the frozen E1 gate is
-  τ=0.6, where the measured reduction is 55.0%.
+- The README states the measured numbers next to the published ones, including where
+  they disagree: the model's "79.6% fewer LLM calls" saving belongs to τ≈0.50, while
+  the frozen E1 gate is τ=0.6, where this repository's retained 2026-10-08 measurement
+  is 54.4% (en) / 57.0% (zh).
 - `SECURITY.md` states plainly that the gate is a screening aid and not a sandbox.
 
 ## [0.1.2] — 2026-10-08
