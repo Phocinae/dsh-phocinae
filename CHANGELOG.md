@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.2.22] - 2026-12-26
+
+- fix(deps): widen @deepseek-ai/cordis peer range to cover 4.2.2-alpha.3
+
 ## [0.2.19] - 2026-12-23
 
 - Maintenance release: sync the latest repository state, metadata and documentation.
