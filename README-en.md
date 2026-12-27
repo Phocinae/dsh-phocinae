@@ -123,3 +123,7 @@ npm test
 Licensed under the [Apache-2.0](LICENSE) License. The [`Phocinae-Largha-150M-v1`](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1) model is an independent project governed by its own upstream license.
 
 <!-- automd:footer -->
+
+## DSH Compatibility
+
+- Verified compatible with **DeepSeek Harness `0.4.0-rc.1`** (Cordis 4.x lifecycle & plugin contract, `engines.dsh`: `>=0.3.0-rc.4 <0.5.0-0`).

@@ -16,6 +16,11 @@ DSH `>=0.3.0-rc.4 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Cordis ID `p
 > npm 累计下载量：**5,487**（2026-10-08 至 2026-12-21，[官方 API 核验](https://api.npmjs.org/downloads/point/2026-10-08:2026-12-21/dsh-phocinae)；npm 官方口径，含 CI/镜像/爬虫）
 <!-- /automd:npm-downloads -->
 
+
+### 装完后第一句试试
+
+> 使用 dsh-phocinae 对当前工作区执行一次快速检查并输出结构化摘要。
+
 ## 简介
 
 `dsh-phocinae` 为 DeepSeek Harness（DSH）接入本地非生成式决策层，后端对接独立开源项目 `phocinae-server` 与轻量级判别模型 [`Phocinae-Largha-150M-v1`](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1)。与依赖大语言模型自由生成判断不同，它在本地直接给出结构化的是/否、单选或 2–10 分评分及校准后的置信度。
@@ -42,6 +47,11 @@ plugins:
       enabled: true
       mode: harm
 ```
+
+
+### 从 DSH Desktop 市场安装
+
+所有 PerryLink 插件均可在 DSH Desktop 内置市场中浏览：**市场 → 来源 → 添加来源 → 粘贴** `https://perrylink-dsh-catalog.perrylink.workers.dev/catalog-source.json` **→ 选中**。安装仍需通过市场的 npm 身份校验与你的确认。
 
 ## 核心能力
 
@@ -123,3 +133,7 @@ npm test
 本项目基于 [Apache-2.0](LICENSE) 许可证开源；后端模型 [`Phocinae-Largha-150M-v1`](https://huggingface.co/Phocinae/Phocinae-Largha-150M-v1) 遵循其上游独立许可证。
 
 <!-- automd:footer -->
+
+## DSH 兼容性
+
+- 已适配 **DeepSeek Harness `0.4.0-rc.1`**（Cordis 4.x 生命周期与插件契约，`engines.dsh`: `>=0.3.0-rc.4 <0.5.0-0`）。
