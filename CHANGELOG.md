@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.2.23] - 2026-12-27
+
+- chore: adapt to DSH 0.4.0-rc.1, harden optional fiber reads, and refresh README metadata
+
 ## [0.2.22] - 2026-12-26
 
 - fix(deps): widen @deepseek-ai/cordis peer range to cover 4.2.2-alpha.3
